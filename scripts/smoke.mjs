@@ -95,6 +95,14 @@ for (const t of ["codex", "claude"]) {
   check(`${t} bundles N2`, existsSync(join(s, "references/prompts/N2.md")));
 }
 
+// 10. hook scripts present in root + both skill bundles
+for (const loc of [join(root, "hooks"), join(root, "codex/skills/infinite-gen-n/hooks"), join(root, "claude/skills/infinite-gen-n/hooks")]) {
+  for (const f of ["lib/core.mjs", "session-start.mjs", "user-prompt-submit.mjs", "stop.mjs", "session-end.mjs", "armor-ctl.mjs"]) {
+    check(`hooks ${loc.split(/[\\/]/).slice(-3).join("/")}/${f}`, existsSync(join(loc, f)));
+  }
+  check(`register scripts`, existsSync(join(loc, "register-claude.mjs")) && existsSync(join(loc, "register-codex.mjs")));
+}
+
 const failed = results.filter(r => !r.ok).length;
 console.log(`\nsmoke: ${results.length - failed}/${results.length} checks passed`);
 process.exitCode = failed ? 1 : 0;

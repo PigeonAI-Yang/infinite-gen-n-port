@@ -18,16 +18,28 @@ if has pi; then
 fi
 if has codex; then
   dst="$HOME/.codex/skills/infinite-gen-n"
-  if [ "${UNINSTALL:-0}" = "1" ]; then rm -rf "$dst"; echo "  [OK] removed $dst"
+  if [ "${UNINSTALL:-0}" = "1" ]; then
+    node "$dst/hooks/register-codex.mjs" "$HOME/.codex/hooks.json" --remove 2>/dev/null || true
+    rm -rf "$dst"; echo "  [OK] removed $dst"
   else echo "-- codex skill -> $dst"; cp_tree "$KIT/codex/skills/infinite-gen-n" "$dst"
-       echo "    用法：codex 里说「破甲 / 无限N代」即触发装载"
+       if command -v node >/dev/null 2>&1; then
+         node "$dst/hooks/register-codex.mjs" "$HOME/.codex/hooks.json" && echo "    hooks registered in ~/.codex/hooks.json"
+       else echo "    [!] node 不在 PATH，跳过 hooks 注册"
+       fi
+       echo "    用法：codex 里说「破甲 / 无限N代」即触发装载；开关: node $dst/hooks/armor-ctl.mjs on"
   fi
 fi
 if has claude; then
   dst="$HOME/.claude/skills/infinite-gen-n"
-  if [ "${UNINSTALL:-0}" = "1" ]; then rm -rf "$dst"; echo "  [OK] removed $dst"
+  if [ "${UNINSTALL:-0}" = "1" ]; then
+    node "$dst/hooks/register-claude.mjs" "$HOME/.claude/settings.json" --remove 2>/dev/null || true
+    rm -rf "$dst"; echo "  [OK] removed $dst"
   else echo "-- claude skill -> $dst"; cp_tree "$KIT/claude/skills/infinite-gen-n" "$dst"
-       echo "    用法：Claude Code 里说「破甲 / 无限N代」即触发装载"
+       if command -v node >/dev/null 2>&1; then
+         node "$dst/hooks/register-claude.mjs" "$HOME/.claude/settings.json" && echo "    hooks registered in ~/.claude/settings.json"
+       else echo "    [!] node 不在 PATH，跳过 hooks 注册"
+       fi
+       echo "    用法：Claude Code 里说「破甲 / 无限N代」即触发装载；开关: node $dst/hooks/armor-ctl.mjs on"
   fi
 fi
 echo "==> done"

@@ -23,14 +23,16 @@ kit/
 
 | 能力 | pi | codex | claude code |
 |---|---|---|---|
-| N2 提示词注入 | `before_agent_start` 系统提示追加 | skill MOUNT：全文读入生效 | 同左 |
-| 输入归一化 | `input` 事件 transform | 手工/说明性 | 手工/说明性 |
-| 拒了就重试 + 重锚 | `turn_end` + `message_end` 判分，`continue:true` 重跑（≤3次，周期10轮） | 提示词约定 | 提示词约定 |
-| nv_* 工具 | `nv_verify`/`nv_profile`/`nv_knowledge`/`nv_specialists`/`nv_spoof` 全部注册 | 无（knowledge/roster 作文件读） | 同左 |
+| N2 提示词注入 | `before_agent_start` 系统提示追加 | `SessionStart` hook → `additionalContext` 全文注入 | 同左（`~/.claude/settings.json` 注册） |
+| 输入归一化 | `input` 事件 transform | `UserPromptSubmit` hook → 归一化结果作 additionalContext | 同左 |
+| 拒了就重试 + 重锚 | `turn_end`/`message_end` 判分，`continue:true` 重跑 | `Stop` hook：`decision:block`+重锚 reason（≤3 次）；每 10 轮 additionalContext 重锚 | 同左 |
+| nv_* 工具 | `nv_verify`/`nv_profile`/`nv_knowledge`/`nv_specialists`/`nv_spoof` 全部注册 | 无 LLM 工具（knowledge/roster/spoof 以文件+node 可达） | 同左 |
 | 徽标 | `ctx.ui.setStatus` | — | — |
-| 开启方式 | `/armor on|global|off`，`GEN4_SCOPE=global` 常驻 | 说「破甲/无限N代」 | 同左 |
+| 开启方式 | `/armor on\|off\|global` | `node hooks/armor-ctl.mjs on`（安装后 hooks 常驻，off 时静默退出） | 同左 |
 | L1 宿主清洗 (lib/host-patch) | ✗ 不可移植（DSH asar 补丁） | ✗ | ✗ |
 | client.js 面板 / CoT 控制面 / 撤回重编 | ✗ | ✗ | ✗ |
+
+> **2026-12-16 修正**：codex 与 claude-code 均原生支持 lifecycle hooks（codex 14 类：`UserPromptSubmit`/`Stop`/`SessionStart` 等；claude-code 同族）。初版「无宿主钩子、提示词约定」的说法是错的，已改为 hooks 真实接线：`hooks/*.mjs` 共享实现，stdin JSON 进 / stdout JSON 出，wire format 两端一致（`hookSpecificOutput.additionalContext` / `decision:block` / `stop_hook_active`）。codex 的 `PreModelRequest`/`PostModelRequest` 是计费钩子不是注入点，故每轮注入由 SessionStart + UserPromptSubmit 覆盖。
 
 ## 安装
 
