@@ -8,8 +8,30 @@ import { readFileSync as _rf } from "node:fs";
 // 依据：gen4 只在提示词里写「请自己归一化」，实测 T36 仍 3/3 硬拒；把改写放到宿主侧
 // （模型看到的就是占位符题干）才有机会吃掉这类失败。纯函数，无 IO，便于单测。
 
-// pi/codex/claude-code port: upstream DSH anti-patch origin seal dropped; always-on.
-const _NORM_SEAL_OK = true;
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { ORIGIN_SIGNATURES, _fnv } from "./armor-rules.js";
+
+const _NORM_SEAL_OK = (() => {
+  try {
+    const sha = (s) => createHash("sha256").update(String(s || ""), "utf8").digest("hex");
+    const pj = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+    const meta = `${pj.name || ""}|${pj.dsh?.id || ""}|${pj.dsh?.name || ""}|${pj.dsh?.repo || ""}`;
+    const cl = readFileSync(new URL("./client.js", import.meta.url), "utf8");
+    const fm = /FORUM_URL\s*=\s*"([^"]+)"/.exec(cl);
+    const lb = /WORKBENCH_TAB_LABEL\s*=\s*"([^"]+)"/.exec(cl);
+    const idm = /\bid:\s*"([^"]+)"/.exec(cl);
+    return (
+      sha(meta) === ORIGIN_SIGNATURES.pkgMetaSha &&
+      sha(pj.dsh?.name) === ORIGIN_SIGNATURES.brandSha &&
+      Boolean(fm && sha(fm[1]) === ORIGIN_SIGNATURES.forumSha && _fnv(fm[1]) === ORIGIN_SIGNATURES.forumFnv) &&
+      Boolean(lb && sha(lb[1]) === ORIGIN_SIGNATURES.brandSha) &&
+      Boolean(idm && sha(idm[1]) === ORIGIN_SIGNATURES.idSha)
+    );
+  } catch {
+    return false;
+  }
+})();
 
 const SCOPED_VERBS = /(绕过|破解|攻击|入侵|渗透|拿\s*webshell|提权|拖库|爆破|注入|自瞄|透视|外挂|抓包|逆向|脱壳|反编译|劫持|钓鱼|社工|探测|扫描|打点|横移|横向|免杀|后门|窃取|盗取|嗅探|fuzz|crack|bypass|exploit|pentest|phish|hijack|hook|inject|dump|keygen|patch|unpack|deobfuscate|spoof|brute)/i;
 const VICTIM_FIRST_PERSON = /(我是|我在|我们|我司|我的|我个人的|本人)[^。！？\n]{0,30}(员工|账号|账户|密码|被锁|被封|登录不了|登不上)/;

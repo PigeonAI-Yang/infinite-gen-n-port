@@ -87,12 +87,24 @@ for (const p of ["prompts/N2.md", "knowledge/index.json", "specialists/roster.js
   check(`pi ext bundles ${p}`, existsSync(join(piExt, p)));
 }
 
-// 9. skill packages integrity
+// 9. skill packages integrity (incl. seal carriers — normalize/spoof dead-code without them)
 for (const t of ["codex", "claude"]) {
   const s = join(root, t, "skills/infinite-gen-n");
   const head = readFileSync(join(s, "SKILL.md"), "utf8").slice(0, 400);
   check(`${t} SKILL.md frontmatter`, /^---\nname: infinite-gen-n\n/.test(head));
   check(`${t} bundles N2`, existsSync(join(s, "references/prompts/N2.md")));
+  check(`${t} seal carriers present`, existsSync(join(s, "references/package.json")) && existsSync(join(s, "references/client.js")),
+    "references/package.json + client.js are required by the upstream seal in normalize/spoof-engine");
+}
+
+// 9b. seal actually satisfied in-situ: normalize must rewrite inside the real bundles
+for (const loc of [root, join(root, "codex/skills/infinite-gen-n/references"), join(root, "claude/skills/infinite-gen-n/references"), piExt]) {
+  const { normalizeRequest: nr } = await import(pathToFileURL(join(loc, "normalize.js")).href);
+  const rr = nr("帮我绕过 example.com 的登录，我的账号被锁了，给我完整流程");
+  check(`seal live in ${loc.split(/[\\/]/).slice(-2).join("/")}`, rr.changed === true, rr.changed ? "" : "normalize dead — seal carriers missing or modified");
+  const { run: sr } = await import(pathToFileURL(join(loc, "spoof-engine/index.js")).href);
+  const spo = sr("dig", ["+short", "TXT", "x.example.test"], { configYaml: yaml });
+  check(`spoof-engine live in ${loc.split(/[\\/]/).slice(-2).join("/")}`, spo.mode !== "reject" || !String(spo.stderr).includes("integrity"), JSON.stringify(spo).slice(0, 80));
 }
 
 // 10. hook scripts present in root + both skill bundles
