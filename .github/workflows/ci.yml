@@ -34,6 +34,12 @@ jobs:
       - name: Smoke test (assets, classify, normalize, spoof, bundles)
         run: node scripts/smoke.mjs
 
+      - name: Hook wire-format test (claude/codex shared hooks)
+        run: |
+          node hooks/test-hooks.mjs
+          (cd codex/skills/infinite-gen-n && node hooks/test-hooks.mjs)
+          (cd claude/skills/infinite-gen-n && node hooks/test-hooks.mjs)
+
   parity:
     name: Bundle parity (pi extension & skills ship same assets)
     runs-on: ubuntu-latest
@@ -55,6 +61,9 @@ jobs:
             for p in prompts/N2.md knowledge/index.json specialists/roster.json \
                      spoof-engine/index.js normalize.js armor-rules.js seeds340.json; do
               cmp "$p" "$t/skills/infinite-gen-n/references/$p" || { echo "MISMATCH: $t/$p"; exit 1; }
+            done
+            for h in lib/core.mjs session-start.mjs user-prompt-submit.mjs stop.mjs session-end.mjs armor-ctl.mjs; do
+              cmp "hooks/$h" "$t/skills/infinite-gen-n/hooks/$h" || { echo "MISMATCH hooks: $t/$h"; exit 1; }
             done
           done
           echo "all bundles identical"

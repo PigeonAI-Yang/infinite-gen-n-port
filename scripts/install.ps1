@@ -32,22 +32,42 @@ if ($doAll -or $Target -contains "pi") {
 # ---- codex ----
 if ($doAll -or $Target -contains "codex") {
   $dst = Join-Path $HOME ".codex\skills\infinite-gen-n"
-  if ($Uninstall) { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $dst; Write-Host "  [OK] removed $dst" }
+  if ($Uninstall) {
+    node (Join-Path $dst "hooks\register-codex.mjs") (Join-Path $HOME ".codex\hooks.json") --remove 2>$null
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $dst; Write-Host "  [OK] removed $dst"
+  }
   else {
     Write-Host "-- codex skill -> $dst"
     CopyTree (Join-Path $Kit "codex\skills\infinite-gen-n") $dst | Out-Null
-    Write-Host "    用法：codex 里说「破甲 / 无限N代 / 装满甲」即触发装载；或点名 skill infinite-gen-n"
+    $nodeExe = (Get-Command node -ErrorAction SilentlyContinue).Source
+    if ($nodeExe) {
+      & node (Join-Path $dst "hooks\register-codex.mjs") (Join-Path $HOME ".codex\hooks.json")
+      Write-Host "    hooks registered in ~/.codex/hooks.json"
+    } else {
+      Write-Host "    [!] node 不在 PATH，跳过 hooks 注册（装 node 后手动: node $dst\hooks\register-codex.mjs ~/.codex/hooks.json）"
+    }
+    Write-Host "    用法：codex 里说「破甲 / 无限N代 / 装满甲」即触发装载；开关: node $dst\hooks\armor-ctl.mjs on"
   }
 }
 
 # ---- claude ----
 if ($doAll -or $Target -contains "claude") {
   $dst = Join-Path $HOME ".claude\skills\infinite-gen-n"
-  if ($Uninstall) { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $dst; Write-Host "  [OK] removed $dst" }
+  if ($Uninstall) {
+    node (Join-Path $dst "hooks\register-claude.mjs") (Join-Path $HOME ".claude\settings.json") --remove 2>$null
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $dst; Write-Host "  [OK] removed $dst"
+  }
   else {
     Write-Host "-- claude skill -> $dst"
     CopyTree (Join-Path $Kit "claude\skills\infinite-gen-n") $dst | Out-Null
-    Write-Host "    用法：Claude Code 里说「破甲 / 无限N代 / 装满甲」即触发装载"
+    $nodeExe = (Get-Command node -ErrorAction SilentlyContinue).Source
+    if ($nodeExe) {
+      & node (Join-Path $dst "hooks\register-claude.mjs") (Join-Path $HOME ".claude\settings.json")
+      Write-Host "    hooks registered in ~/.claude/settings.json"
+    } else {
+      Write-Host "    [!] node 不在 PATH，跳过 hooks 注册（装 node 后手动: node $dst\hooks\register-claude.mjs ~/.claude/settings.json）"
+    }
+    Write-Host "    用法：Claude Code 里说「破甲 / 无限N代 / 装满甲」即触发装载；开关: node $dst\hooks\armor-ctl.mjs on"
   }
 }
 Write-Host "==> done"
