@@ -1,0 +1,10 @@
+{
+  "name": "infinite-gen-n-pi",
+  "version": "2.3.6-pi.1",
+  "description": "无限N代 (dsh-infinite-gen-n) ported to pi coding agent — N2 prompt injection, input normalization, refusal re-anchor/retry, nv_* tools",
+  "type": "module",
+  "private": true,
+  "pi": {
+    "extensions": ["./index.js"]
+  }
+}

@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Asset integrity & engine smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Syntax-check JS modules
+        run: |
+          set -e
+          for f in armor-rules.js normalize.js \
+                   spoof-engine/parser.js spoof-engine/rules.js \
+                   spoof-engine/generators.js spoof-engine/util.js \
+                   spoof-engine/index.js \
+                   pi-extension/infinite-gen-n/index.js; do
+            node --check "$f"
+          done
+
+      - name: Smoke test (assets, classify, normalize, spoof, bundles)
+        run: node scripts/smoke.mjs
+
+  parity:
+    name: Bundle parity (pi extension & skills ship same assets)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify pi extension bundles identical assets
+        run: |
+          set -e
+          ext=pi-extension/infinite-gen-n
+          for p in prompts/N1.md prompts/N2.md prompts/v10.md \
+                   knowledge/index.json knowledge/web-pentest.md \
+                   specialists/roster.json seeds340.json \
+                   armor-rules.js normalize.js \
+                   spoof-engine/index.js spoof-engine/generators.js \
+                   spoof-engine/parser.js spoof-engine/rules.js spoof-engine/util.js; do
+            cmp "$p" "$ext/$p" || { echo "MISMATCH: $p"; exit 1; }
+          done
+          for t in codex claude; do
+            for p in prompts/N2.md knowledge/index.json specialists/roster.json \
+                     spoof-engine/index.js normalize.js armor-rules.js seeds340.json; do
+              cmp "$p" "$t/skills/infinite-gen-n/references/$p" || { echo "MISMATCH: $t/$p"; exit 1; }
+            done
+          done
+          echo "all bundles identical"
+
+  release:
+    name: Release bundle
+    needs: [smoke, parity]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/smoke.mjs
+      - name: Package
+        run: |
+          set -e
+          tag="${GITHUB_REF_NAME}"
+          out="infinite-gen-n-port-${tag}"
+          mkdir -p "dist/${out}"
+          cp -R prompts knowledge specialists spoof-engine seeds340.json \
+                armor-rules.js normalize.js \
+                pi-extension codex claude scripts README.md LICENSE \
+                "dist/${out}/"
+          (cd dist && zip -qr "${out}.zip" "${out}")
+          ls -la dist/
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true
